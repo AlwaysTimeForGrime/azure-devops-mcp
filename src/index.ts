@@ -17,6 +17,7 @@ import { UserAgentComposer } from "./useragent.js";
 import { getCliArgs } from "./utils.js";
 import { packageVersion } from "./version.js";
 import { DomainsManager } from "./shared/domains.js";
+import { initializeServerContext } from "./shared/server-context.js";
 
 function isGitHubCodespaceEnv(): boolean {
   return process.env.CODESPACES === "true" && !!process.env.CODESPACE_NAME;
@@ -31,7 +32,7 @@ const argv = yargs(getCliArgs())
   .version(packageVersion)
   .command("$0 <organization> [options]", "Azure DevOps MCP Server", (yargs) => {
     yargs.positional("organization", {
-      describe: "Azure DevOps organization name",
+      describe: "Azure DevOps organization name (cloud) or full URL for on-premises installations (e.g. 'https://tfs.company.com/DefaultCollection')",
       type: "string",
       demandOption: true,
     });
@@ -58,8 +59,25 @@ const argv = yargs(getCliArgs())
   .help()
   .parseSync();
 
-export const orgName = argv.organization as string;
-const orgUrl = "https://dev.azure.com/" + orgName;
+let orgUrl: string;
+let orgName: string;
+let isOnPremise: boolean;
+
+if ((argv.organization as string).includes("://")) {
+  orgUrl = argv.organization as string;
+  const urlParts = orgUrl.replace(/\/$/, "").split("/");
+  orgName = urlParts[urlParts.length - 1];
+  isOnPremise = true;
+} else {
+  orgName = argv.organization as string;
+  orgUrl = "https://dev.azure.com/" + orgName;
+  isOnPremise = false;
+}
+
+const isPATAuth = !!process.env.AZURE_DEVOPS_PAT || argv.authentication === "pat";
+initializeServerContext({ orgUrl, orgName, isOnPremise, isPATAuth });
+
+export { isOnPremise, orgName };
 
 const domainsManager = new DomainsManager(argv.domains);
 export const enabledDomains = domainsManager.getEnabledDomains();
@@ -69,7 +87,14 @@ function getAzureDevOpsClient(getAzureDevOpsToken: () => Promise<string>, userAg
     const accessToken = await getAzureDevOpsToken();
     // For pat, accessToken is base64("{email}:{token}"). Decode to extract the token part,
     // since getPersonalAccessTokenHandler prepends ":" internally and just needs the raw token.
-    const authHandler = authType === "pat" ? getPersonalAccessTokenHandler(Buffer.from(accessToken, "base64").toString("utf8").split(":").slice(1).join(":")) : getBearerHandler(accessToken);
+    let authHandler;
+    if (authType === "pat") {
+      authHandler = getPersonalAccessTokenHandler(Buffer.from(accessToken, "base64").toString("utf8").split(":").slice(1).join(":"));
+    } else if (process.env.AZURE_DEVOPS_PAT) {
+      authHandler = getPersonalAccessTokenHandler(accessToken);
+    } else {
+      authHandler = getBearerHandler(accessToken);
+    }
     const connection = new WebApi(orgUrl, authHandler, undefined, {
       productName: "AzureDevOps.MCP",
       productVersion: packageVersion,
@@ -105,7 +130,7 @@ async function main() {
   server.server.oninitialized = () => {
     userAgentComposer.appendMcpClientInfo(server.server.getClientVersion());
   };
-  const tenantId = argv.tenant ?? (await getOrgTenant(orgName));
+  const tenantId = argv.tenant ?? (isOnPremise ? undefined : await getOrgTenant(orgName));
   const authenticator = createAuthenticator(argv.authentication, tenantId);
 
   if (argv.authentication === "pat") {
