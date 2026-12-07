@@ -1,11 +1,12 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-import { describe, expect, it, beforeEach } from "@jest/globals";
+import { beforeAll, describe, expect, it, beforeEach } from "@jest/globals";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebApi } from "azure-devops-node-api";
 import { StageUpdateType } from "azure-devops-node-api/interfaces/BuildInterfaces.js";
 import { configurePipelineTools } from "../../../src/tools/pipelines";
+import { initializeServerContext } from "../../../src/shared/server-context";
 import { apiVersion } from "../../../src/utils.js";
 import { mockUpdateBuildStageResponse, mockMultipleArtifacts, mockArtifact } from "../../mocks/pipelines";
 import { Readable } from "stream";
@@ -26,6 +27,15 @@ describe("configurePipelineTools", () => {
   let connectionProvider: ConnectionProviderMock;
   let userAgentProvider: () => string;
   let mockConnection: { getBuildApi: jest.Mock; getPipelinesApi: jest.Mock; serverUrl: string };
+
+  beforeAll(() => {
+    initializeServerContext({
+      orgUrl: "https://dev.azure.com/test-org",
+      orgName: "test-org",
+      isOnPremise: false,
+      isPATAuth: false,
+    });
+  });
 
   beforeEach(() => {
     server = { tool: jest.fn() } as unknown as McpServer;

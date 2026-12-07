@@ -1,9 +1,10 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-import { describe, expect, it } from "@jest/globals";
+import { beforeAll, describe, expect, it } from "@jest/globals";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { configureWorkItemTools } from "../../../src/tools/work-items";
+import { initializeServerContext } from "../../../src/shared/server-context";
 import { WebApi } from "azure-devops-node-api";
 import { QueryExpand } from "azure-devops-node-api/interfaces/WorkItemTrackingInterfaces.js";
 import {
@@ -57,6 +58,15 @@ describe("configureWorkItemTools", () => {
   let mockConnection: MockConnection;
   let mockWorkApi: WorkApiMock;
   let mockWorkItemTrackingApi: WorkItemTrackingApiMock;
+
+  beforeAll(() => {
+    initializeServerContext({
+      orgUrl: "https://dev.azure.com/contoso",
+      orgName: "contoso",
+      isOnPremise: false,
+      isPATAuth: false,
+    });
+  });
 
   beforeEach(() => {
     server = { tool: jest.fn() } as unknown as McpServer;
