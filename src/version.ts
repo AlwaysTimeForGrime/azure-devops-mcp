@@ -1,1 +1,1 @@
-export const packageVersion = "2.4.400";
+export const packageVersion = "2.4.400-onprem.1";

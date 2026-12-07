@@ -1,15 +1,15 @@
 {
-  "name": "@ahouben/azure-devops-mcp",
-  "version": "2.4.400",
-  "mcpName": "ahouben/azure-devops-mcp",
-  "description": "MCP server for interacting with Azure DevOps (with on-premises / TFS support)",
+  "name": "@ninelives/azure-devops-mcp",
+  "version": "2.4.400-onprem.1",
+  "mcpName": "ninelives/azure-devops-mcp",
+  "description": "MCP server for interacting with Azure DevOps (on-premises fork with PAT-aware auth)",
   "license": "MIT",
   "author": "Alexander Houben",
-  "homepage": "https://github.com/ahouben/azure-devops-mcp",
-  "bugs": "https://github.com/ahouben/azure-devops-mcp/issues",
+  "homepage": "https://github.com/AlwaysTimeForGrime/azure-devops-mcp",
+  "bugs": "https://github.com/AlwaysTimeForGrime/azure-devops-mcp/issues",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ahouben/azure-devops-mcp.git"
+    "url": "https://github.com/AlwaysTimeForGrime/azure-devops-mcp.git"
   },
   "type": "module",
   "bin": {
