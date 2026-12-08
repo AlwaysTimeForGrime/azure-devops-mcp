@@ -1,6 +1,6 @@
 {
   "name": "@ninelives/azure-devops-mcp",
-  "version": "2.11.1-onprem.1",
+  "version": "2.11.1-onprem.2",
   "mcpName": "ninelives/azure-devops-mcp",
   "description": "MCP server for interacting with Azure DevOps (on-premises fork)",
   "license": "MIT",
