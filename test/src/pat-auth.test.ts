@@ -107,6 +107,39 @@ describe("PAT authentication", () => {
       expect(fetchMock).toHaveBeenCalledWith("https://example.com/path", undefined);
     });
 
+    it("rewrites a raw environment PAT for an explicitly allowed on-premises origin", async () => {
+      const rawPat = "onprem-pat";
+      const basicValue = Buffer.from(`:${rawPat}`).toString("base64");
+      const fetchMock = jest.fn<typeof fetch>().mockResolvedValue(new Response());
+      globalThis.fetch = fetchMock;
+      installPatFetchInterceptor({
+        bearerValue: rawPat,
+        basicValue,
+        allowedOrigins: ["https://ado.example:8443"],
+      });
+
+      await fetch("https://ado.example:8443/DefaultCollection/_apis/test", {
+        headers: { Authorization: `Bearer ${rawPat}` },
+      });
+
+      const rewrittenInit = fetchMock.mock.calls[0][1];
+      expect(new Headers(rewrittenInit?.headers).get("Authorization")).toBe(`Basic ${basicValue}`);
+    });
+
+    it("refuses a raw environment PAT for a different https origin", async () => {
+      const rawPat = "onprem-pat";
+      const fetchMock = jest.fn<typeof fetch>().mockResolvedValue(new Response());
+      globalThis.fetch = fetchMock;
+      installPatFetchInterceptor({
+        bearerValue: rawPat,
+        basicValue: Buffer.from(`:${rawPat}`).toString("base64"),
+        allowedOrigins: ["https://ado.example:8443"],
+      });
+
+      await expect(fetch("https://other.example/_apis/test", { headers: { Authorization: `Bearer ${rawPat}` } })).rejects.toThrow("Refusing to send a Personal Access Token to untrusted destination");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it("rewrites headers supplied by a Request object", async () => {
       const fetchMock = jest.fn<typeof fetch>().mockResolvedValue(new Response());
       globalThis.fetch = fetchMock;

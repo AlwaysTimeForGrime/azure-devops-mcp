@@ -12,9 +12,20 @@ function isPatAllowedHost(hostname: string): boolean {
   return patAllowedHosts.has(normalizedHostname) || normalizedHostname.endsWith(".visualstudio.com");
 }
 
-function installPatFetchInterceptor(basicValue: string): void {
+interface PatFetchInterceptorOptions {
+  /** The exact bearer value that tool fetch calls put after "Bearer ". */
+  bearerValue: string;
+  /** The Basic credential value (base64 of ":<pat>"). */
+  basicValue: string;
+  /** Additional exact origins trusted for this deployment, such as the on-prem collection URL. */
+  allowedOrigins?: string[];
+}
+
+function installPatFetchInterceptor(options: string | PatFetchInterceptorOptions): void {
+  const config: PatFetchInterceptorOptions = typeof options === "string" ? { bearerValue: options, basicValue: options } : options;
   const originalFetch = globalThis.fetch;
-  const patBearerValue = `Bearer ${basicValue}`;
+  const patBearerValue = `Bearer ${config.bearerValue}`;
+  const allowedOrigins = new Set(config.allowedOrigins ?? []);
 
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
@@ -23,11 +34,12 @@ function installPatFetchInterceptor(basicValue: string): void {
     }
 
     const requestUrl = new URL(input instanceof Request ? input.url : input.toString());
-    if (requestUrl.protocol !== "https:" || !isPatAllowedHost(requestUrl.hostname)) {
+    const isAllowed = isPatAllowedHost(requestUrl.hostname) || allowedOrigins.has(requestUrl.origin);
+    if (requestUrl.protocol !== "https:" || !isAllowed) {
       throw new Error(`Refusing to send a Personal Access Token to untrusted destination '${requestUrl.origin}'`);
     }
 
-    headers.set("Authorization", `Basic ${basicValue}`);
+    headers.set("Authorization", `Basic ${config.basicValue}`);
     if (input instanceof Request) {
       return originalFetch(new Request(input, { ...init, headers }));
     }

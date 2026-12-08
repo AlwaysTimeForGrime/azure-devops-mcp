@@ -74,7 +74,7 @@ if ((argv.organization as string).includes("://")) {
   isOnPremise = false;
 }
 
-const isPATAuth = !!process.env.AZURE_DEVOPS_PAT || argv.authentication === "pat";
+const isPATAuth = !!process.env.AZURE_DEVOPS_PAT || !!process.env.ADO_MCP_AUTH_TOKEN || argv.authentication === "pat";
 initializeServerContext({ orgUrl, orgName, isOnPremise, isPATAuth });
 
 export { isOnPremise, orgName };
@@ -90,7 +90,7 @@ function getAzureDevOpsClient(getAzureDevOpsToken: () => Promise<string>, userAg
     let authHandler;
     if (authType === "pat") {
       authHandler = getPersonalAccessTokenHandler(Buffer.from(accessToken, "base64").toString("utf8").split(":").slice(1).join(":"));
-    } else if (process.env.AZURE_DEVOPS_PAT) {
+    } else if (process.env.AZURE_DEVOPS_PAT || process.env.ADO_MCP_AUTH_TOKEN) {
       authHandler = getPersonalAccessTokenHandler(accessToken);
     } else {
       authHandler = getBearerHandler(accessToken);
@@ -133,9 +133,29 @@ async function main() {
   const tenantId = argv.tenant ?? (isOnPremise ? undefined : await getOrgTenant(orgName));
   const authenticator = createAuthenticator(argv.authentication, tenantId);
 
+  let patFetchConfig: { bearerValue: string; basicValue: string; allowedOrigins?: string[] } | undefined;
   if (argv.authentication === "pat") {
-    const basicValue = await authenticator();
-    installPatFetchInterceptor(basicValue);
+    const bearerValue = await authenticator();
+    const rawPat = Buffer.from(bearerValue, "base64").toString("utf8").split(":").slice(1).join(":");
+    patFetchConfig = {
+      bearerValue,
+      basicValue: isOnPremise ? Buffer.from(`:${rawPat}`).toString("base64") : bearerValue,
+    };
+  } else {
+    const rawPat = process.env.AZURE_DEVOPS_PAT ?? process.env.ADO_MCP_AUTH_TOKEN;
+    if (rawPat) {
+      patFetchConfig = {
+        bearerValue: rawPat,
+        basicValue: Buffer.from(`:${rawPat}`).toString("base64"),
+      };
+    }
+  }
+
+  if (patFetchConfig) {
+    if (isOnPremise) {
+      patFetchConfig.allowedOrigins = [new URL(orgUrl).origin];
+    }
+    installPatFetchInterceptor(patFetchConfig);
     logger.debug("PAT mode: global fetch interceptor installed to rewrite Bearer -> Basic auth headers");
   }
 

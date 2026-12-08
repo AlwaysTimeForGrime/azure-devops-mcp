@@ -7,7 +7,7 @@ import { IGitApi } from "azure-devops-node-api/GitApi.js";
 import { GitItem, VersionControlRecursionType } from "azure-devops-node-api/interfaces/GitInterfaces.js";
 import { z } from "zod";
 import { apiVersion } from "../utils.js";
-import { buildAuthorizationHeader, getServerContext, isOnPremiseServer } from "../shared/server-context.js";
+import { getServerContext, isOnPremiseServer } from "../shared/server-context.js";
 import { createExternalContentResponse } from "../shared/content-safety.js";
 
 const SEARCH_TOOLS = {
@@ -60,7 +60,7 @@ function configureSearchTools(server: McpServer, tokenProvider: () => Promise<st
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": buildAuthorizationHeader(accessToken),
+          "Authorization": `Bearer ${accessToken}`,
           "User-Agent": userAgentProvider(),
         },
         body: JSON.stringify(requestBody),
@@ -117,7 +117,7 @@ function configureSearchTools(server: McpServer, tokenProvider: () => Promise<st
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": buildAuthorizationHeader(accessToken),
+          "Authorization": `Bearer ${accessToken}`,
           "User-Agent": userAgentProvider(),
         },
         body: JSON.stringify(requestBody),
@@ -178,7 +178,7 @@ function configureSearchTools(server: McpServer, tokenProvider: () => Promise<st
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": buildAuthorizationHeader(accessToken),
+          "Authorization": `Bearer ${accessToken}`,
           "User-Agent": userAgentProvider(),
         },
         body: JSON.stringify(requestBody),
