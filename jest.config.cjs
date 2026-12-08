@@ -8,6 +8,9 @@ module.exports = {
   // Root directory for test files
   roots: ["<rootDir>/test"],
 
+  // Initialize the shared deployment context before test modules load.
+  setupFiles: ["<rootDir>/test/setup.ts"],
+
   // Glob patterns for test files
   testMatch: ["**/?(*.)+(spec|test).[jt]s?(x)"],
 
