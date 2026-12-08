@@ -2082,6 +2082,55 @@ describe("configurePipelineTools", () => {
       expect(result.content[0].text).toContain("Artifact drop downloaded");
     });
 
+    it("should download from the configured on-premises collection origin", async () => {
+      const downloadUrl = "https://ado.example.com/DefaultCollection/_apis/build/builds/12345/artifacts?artifactName=drop";
+      const artifact = { ...mockArtifact, resource: { ...mockArtifact.resource, downloadUrl } };
+      mockConnection.serverUrl = "https://ado.example.com/DefaultCollection";
+      mockConnection.getBuildApi.mockResolvedValue({ getArtifact: jest.fn().mockResolvedValue(artifact) } as any);
+
+      configurePipelineTools(server, tokenProvider, connectionProvider, userAgentProvider);
+      const call = (server.tool as jest.Mock).mock.calls.find(([toolName]) => toolName === "pipelines_artifact");
+      if (!call) throw new Error("pipelines_artifact tool not registered");
+      const [, , , handler] = call;
+
+      const result = await handler({
+        action: "download" as const,
+        project: "test-project",
+        buildId: 12345,
+        artifactName: "drop",
+        destinationPath: "temp\\artifacts",
+      });
+
+      expect(result.isError).toBeFalsy();
+      expect(global.fetch).toHaveBeenCalledWith(downloadUrl, {
+        headers: { "Authorization": "Bearer mock-token", "User-Agent": "Jest" },
+      });
+      expect(Buffer.concat(writtenChunks).toString()).toBe("fake zip content");
+    });
+
+    it("should reject an on-premises artifact URL from a different origin", async () => {
+      const downloadUrl = "https://ado.example.com:8444/DefaultCollection/_apis/build/builds/12345/artifacts?artifactName=drop";
+      const artifact = { ...mockArtifact, resource: { ...mockArtifact.resource, downloadUrl } };
+      mockConnection.serverUrl = "https://ado.example.com:8445/DefaultCollection";
+      mockConnection.getBuildApi.mockResolvedValue({ getArtifact: jest.fn().mockResolvedValue(artifact) } as any);
+
+      configurePipelineTools(server, tokenProvider, connectionProvider, userAgentProvider);
+      const call = (server.tool as jest.Mock).mock.calls.find(([toolName]) => toolName === "pipelines_artifact");
+      if (!call) throw new Error("pipelines_artifact tool not registered");
+      const [, , , handler] = call;
+
+      const result = await handler({
+        action: "download" as const,
+        project: "test-project",
+        buildId: 12345,
+        artifactName: "drop",
+      });
+
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain("Untrusted artifact download URL 'https://ado.example.com:8444'.");
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
     it("should reject a file artifact whose declared size exceeds 1 GB", async () => {
       const artifact = { ...mockArtifact, resource: { ...mockArtifact.resource, downloadUrl: "https://contoso.visualstudio.com/_apis/drop.zip" } };
       mockConnection.getBuildApi.mockResolvedValue({ getArtifact: jest.fn().mockResolvedValue(artifact) } as any);

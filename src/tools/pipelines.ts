@@ -26,9 +26,11 @@ const MAX_ARTIFACT_BASE64_BYTES = 10 * 1024 * 1024;
 const TRUSTED_ARTIFACT_HOSTS = ["dev.azure.com"];
 const TRUSTED_ARTIFACT_HOST_SUFFIXES = [".dev.azure.com", ".visualstudio.com"];
 
-function isTrustedArtifactUrl(url: URL): boolean {
+function isTrustedArtifactUrl(url: URL, trustedOrigin?: string): boolean {
   const hostname = url.hostname.toLowerCase();
-  return url.protocol === "https:" && (TRUSTED_ARTIFACT_HOSTS.includes(hostname) || TRUSTED_ARTIFACT_HOST_SUFFIXES.some((suffix) => hostname.endsWith(suffix)));
+  const trustedCloudHost = TRUSTED_ARTIFACT_HOSTS.includes(hostname) || TRUSTED_ARTIFACT_HOST_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
+  const trustedDeploymentOrigin = trustedOrigin !== undefined && url.origin === trustedOrigin;
+  return url.protocol === "https:" && (trustedCloudHost || trustedDeploymentOrigin);
 }
 
 function getArtifactResponseStream(response: Response): Readable {
@@ -513,7 +515,8 @@ function configurePipelineTools(server: McpServer, tokenProvider: () => Promise<
           }
 
           const downloadUrl = new URL(artifact.resource.downloadUrl);
-          if (!isTrustedArtifactUrl(downloadUrl)) {
+          const trustedOrigin = connection.serverUrl ? new URL(connection.serverUrl).origin : undefined;
+          if (!isTrustedArtifactUrl(downloadUrl, trustedOrigin)) {
             throw new Error(`Untrusted artifact download URL '${downloadUrl.origin}'.`);
           }
 
