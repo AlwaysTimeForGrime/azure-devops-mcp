@@ -14,6 +14,7 @@ import {
   ItemContentType,
 } from "azure-devops-node-api/interfaces/GitInterfaces.js";
 import { getCurrentUserDetails, getUserIdFromEmail } from "../../../src/tools/auth";
+import { initializeServerContext } from "../../../src/shared/server-context";
 import { z } from "zod";
 
 // Mock the auth module
@@ -71,6 +72,13 @@ describe("repos tools", () => {
   };
 
   beforeEach(() => {
+    initializeServerContext({
+      orgUrl: "https://dev.azure.com/test-org",
+      orgName: "test-org",
+      isOnPremise: false,
+      isPATAuth: false,
+    });
+
     server = {
       tool: jest.fn().mockReturnValue({ update: jest.fn() }),
     } as unknown as McpServer;
@@ -5700,6 +5708,27 @@ describe("repos tools", () => {
         })
       );
       expect(result.content[0].text).toBe(JSON.stringify(mockSearchResponse));
+    });
+
+    it("should use the on-premises collection URL when connected to Azure DevOps Server", async () => {
+      initializeServerContext({
+        orgUrl: "https://ado.example.com/DefaultCollection",
+        orgName: "DefaultCollection",
+        isOnPremise: true,
+        isPATAuth: true,
+      });
+      connectionProvider.mockResolvedValue({
+        serverUrl: "https://ado.example.com/DefaultCollection",
+        rest: { get: mockRestGet },
+        getGitApi: jest.fn().mockResolvedValue(mockGitApi),
+      } as unknown as WebApi);
+
+      const mockFetch = setupFetchMock(true, mockSearchResponse);
+      const handler = getHandler();
+
+      await handler({ searchText: "fix bug", skip: 0, top: 10, includeFacets: false });
+
+      expect(mockFetch).toHaveBeenCalledWith("https://ado.example.com/DefaultCollection/_apis/search/commitSearchResults?api-version=7.2-preview.1", expect.objectContaining({ method: "POST" }));
     });
 
     it("should send projectName filter when project is provided as string", async () => {

@@ -29,6 +29,7 @@ import { GitRepository } from "azure-devops-node-api/interfaces/TfvcInterfaces.j
 import { WebApiTagDefinition } from "azure-devops-node-api/interfaces/CoreInterfaces.js";
 import { extractAdoStreamError, getEnumKeys, streamToString, apiVersion } from "../utils.js";
 import { orgName } from "../index.js";
+import { isOnPremiseServer } from "../shared/server-context.js";
 import { createExternalContentResponse } from "../shared/content-safety.js";
 
 const REPO_TOOLS = {
@@ -812,7 +813,9 @@ function configureRepoTools(server: McpServer, tokenProvider: () => Promise<stri
     },
     async ({ searchText, project, repository, branch, author, commitStartDate, commitEndDate, orderBy, includeFacets, skip, top }) => {
       const accessToken = await tokenProvider();
-      const url = `https://almsearch.dev.azure.com/${orgName}/_apis/search/commitSearchResults?api-version=${apiVersion}`;
+      const connection = await connectionProvider();
+      const baseUrl = isOnPremiseServer() ? connection.serverUrl.replace(/\/$/, "") : `https://almsearch.dev.azure.com/${orgName}`;
+      const url = `${baseUrl}/_apis/search/commitSearchResults?api-version=${apiVersion}`;
 
       const requestBody: Record<string, unknown> = { searchText, includeFacets, $skip: skip, $top: top };
 
